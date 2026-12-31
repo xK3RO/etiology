@@ -62,6 +62,15 @@ def run(options):
     raise SystemExit(int(not works) if known else 2)
 
 
+def play(options):
+    """Start a program and leave it alone until it ends."""
+    # Kept between runs, unlike in a test, so the game doesn't have to warm up every time.
+    cache = options.folder.resolve() / "shader-cache"
+    cache.mkdir(exist_ok=True)
+    settings = launch.environment(options.folder, str(cache), options.driver)
+    raise SystemExit(subprocess.run(options.command, env=settings).returncode)
+
+
 def last_lines(path, count=5):
     return path.read_text(errors="replace").splitlines()[-count:]
 
@@ -154,6 +163,12 @@ def read_options():
     start.add_argument("folder", type=pathlib.Path)
     add_run_options(start)
     start.set_defaults(action=run)
+
+    keep = commands.add_parser("play", help="run a program with one version for as long as you like")
+    keep.add_argument("folder", type=pathlib.Path)
+    keep.add_argument("--driver", help="use one driver only, such as radeon or lvp")
+    keep.add_argument("command", nargs="+", help="the program, after --")
+    keep.set_defaults(action=play)
 
     find = commands.add_parser("search", help="find the first downloaded version that fails")
     find.add_argument("--times", type=int, default=3, help="runs before a version counts as working")

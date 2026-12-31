@@ -81,6 +81,24 @@ to 1.4. The search tests the oldest and the newest version, then keeps testing t
 one in the middle. Each version runs 3 times (change it with `--times`), because some
 crashes only happen now and then. A crash that is rarer than that can still be missed.
 
+## Playing with a version that works
+
+Until the bug is fixed, `play` runs the game with an older version, without a time limit.
+The rest of your system keeps using the newest one:
+
+```
+python3 etiology.py play versions/24.2.8-1ubuntu1~24.04.1 -- vkcube
+```
+
+For a game in Steam, the same command should work as its launch option, with full paths
+and `%command%` at the end. That hasn't been tried yet:
+
+```
+python3 /home/me/etiology/etiology.py play /home/me/etiology/versions/24.2.8-1ubuntu1~24.04.1 -- %command%
+```
+
+An old driver also misses newer security fixes, so go back when there is a fix.
+
 ## What it was tested on
 
 It has only been tested on Ubuntu 24.04 with `vkcube`, `vulkaninfo`, a small
