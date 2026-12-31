@@ -26,6 +26,9 @@ works: still running
 loaded lvp from /home/user/etiology/versions/24.0.9-0ubuntu0.1/usr/lib/x86_64-linux-gnu
 ```
 
+Many older games are 32-bit programs, also when they run through Proton. Add
+`--with-32bit` to `fetch` for those. It also works for versions you already have.
+
 A run works if the program is still going after 20 seconds (change it with
 `--seconds`) or ends normally. It fails if the program crashes or ends with an
 error. For a program that should end by itself, add `--must-exit`, and running too
@@ -80,8 +83,8 @@ crashes only happen now and then. A crash that is rarer than that can still be m
 
 ## What it was tested on
 
-It has only been tested on Ubuntu 24.04 with `vkcube`, `vulkaninfo` and Mesa's
-software driver, which draws on the CPU. It hasn't been tested on a real graphics
+It has only been tested on Ubuntu 24.04 with `vkcube`, `vulkaninfo`, a small
+32-bit program (`tests/devices.c`) and Mesa's software driver, which draws on the CPU. It hasn't been tested on a real graphics
 card, with a real game, or with Proton yet.
 
 ## How it works

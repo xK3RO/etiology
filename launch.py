@@ -7,12 +7,13 @@ import tempfile
 import time
 from typing import NamedTuple
 
-from mesa import LIBRARIES
+from mesa import driver_folders, library_folders
 from processes import adopt_orphans, clean_up, started_by_us, stop_all, time_used
 
 
 def driver_files(folder, driver=None):
-    files = sorted((folder / "usr/share/vulkan/icd.d").glob(f"{driver or ''}*.json"))
+    pattern = f"{driver or ''}*.json"
+    files = [file for place in driver_folders(folder) for file in sorted(place.glob(pattern))]
     if not files:
         raise SystemExit(f"{folder} has no Vulkan driver named {driver or 'anything'}.")
     return files
@@ -21,7 +22,7 @@ def driver_files(folder, driver=None):
 def environment(folder, cache, driver=None):
     """The system's own settings, plus the ones that point to this Mesa."""
     folder = pathlib.Path(folder).resolve()
-    libraries = [str(folder / LIBRARIES), os.environ.get("LD_LIBRARY_PATH")]
+    libraries = [*map(str, library_folders(folder)), os.environ.get("LD_LIBRARY_PATH")]
     return os.environ | {
         "VK_DRIVER_FILES": ":".join(map(str, driver_files(folder, driver))),
         "LD_LIBRARY_PATH": ":".join(filter(None, libraries)),

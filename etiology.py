@@ -18,7 +18,9 @@ LOGS = pathlib.Path("logs")  # what the program printed in each run of a search
 
 def fetch(options):
     release = options.release or mesa.release_name()
-    for folder in mesa.fetch_all(options.date, options.until or options.date, release, VERSIONS):
+    until = options.until or options.date
+    kinds = ["amd64", "i386"] if options.with_32bit else ["amd64"]
+    for folder in mesa.fetch_all(options.date, until, release, VERSIONS, kinds):
         print(folder, flush=True)
         warn_missing(folder)
 
@@ -29,7 +31,7 @@ def warn_missing(folder):
 
 
 def downloaded():
-    folders = [path for path in VERSIONS.glob("*") if path.is_dir()]
+    folders = [path for path in VERSIONS.glob("[0-9]*") if path.is_dir()]
     return searching.oldest_first(folders)
 
 
@@ -143,6 +145,7 @@ def read_options():
     get.add_argument("until", type=datetime.date.fromisoformat, nargs="?",
                      help="a later date, to get every version between the two")
     get.add_argument("--release", help="Ubuntu's code name, such as noble")
+    get.add_argument("--with-32bit", action="store_true", help="also get the drivers for 32-bit games")
     get.set_defaults(action=fetch)
 
     commands.add_parser("list", help="show the downloaded versions").set_defaults(action=show)

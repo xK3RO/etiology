@@ -15,6 +15,9 @@ Version: 1:19.1.1
 """
 
 
+LIBRARIES = "usr/lib/x86_64-linux-gnu"
+
+
 class MesaTest(unittest.TestCase):
     def test_reads_an_index(self):
         packages = mesa.read_index(INDEX)
@@ -32,10 +35,10 @@ class MesaTest(unittest.TestCase):
                 file = Path(folder) / "usr/share/vulkan/icd.d/lvp.json"
                 file.parent.mkdir(parents=True)
                 file.write_text(json.dumps({"ICD": {"library_path": library}}))
-                mesa.point_to_folder(Path(folder))
+                mesa.point_to_folder(Path(folder), LIBRARIES)
                 path = json.loads(file.read_text())["ICD"]["library_path"]
                 self.assertEqual((file.parent / path).resolve(),
-                                 (Path(folder) / mesa.LIBRARIES / "libvulkan_lvp.so").resolve())
+                                 (Path(folder) / LIBRARIES / "libvulkan_lvp.so").resolve())
 
     def test_finds_every_update_between_two_dates(self):
         start = date(2026, 1, 1)

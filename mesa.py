@@ -13,7 +13,18 @@ import urllib.request
 
 ARCHIVE = "https://snapshot.ubuntu.com/ubuntu"
 MESA = "mesa-vulkan-drivers"
-LIBRARIES = "usr/lib/x86_64-linux-gnu"
+DRIVERS = "usr/share/vulkan/icd.d"
+# Older games are 32-bit programs, which need 32-bit drivers. Those go in a folder of their
+# own, because Ubuntu gives some of the files the same name.
+KINDS = {"amd64": (".", "usr/lib/x86_64-linux-gnu"), "i386": ("32bit", "usr/lib/i386-linux-gnu")}
+
+
+def driver_folders(folder):
+    return [folder / place / DRIVERS for place, _ in KINDS.values()]
+
+
+def library_folders(folder):
+    return [folder / place / libraries for place, libraries in KINDS.values()]
 
 
 def release_name():
@@ -40,9 +51,9 @@ def read_index(text):
 
 
 @functools.cache
-def index_on(date, pocket):
+def index_on(date, pocket, kind):
     """The packages in one part of the archive that matter here, on a date."""
-    url = f"{ARCHIVE}/{date:%Y%m%d}T000000Z/dists/{pocket}/main/binary-amd64/Packages.xz"
+    url = f"{ARCHIVE}/{date:%Y%m%d}T000000Z/dists/{pocket}/main/binary-{kind}/Packages.xz"
     try:
         packages = read_index(lzma.decompress(download(url)).decode())
     except urllib.error.HTTPError as error:
@@ -52,11 +63,12 @@ def index_on(date, pocket):
     return {name: about for name, about in packages.items() if name.startswith((MESA, "libllvm"))}
 
 
-def package_on(name, date, release):
+def package_on(name, date, release, kind="amd64"):
     """Updates come before the first release, which is only read if it is needed."""
     for pocket in [f"{release}-updates", release]:
-        if name in index_on(date, pocket):
-            return index_on(date, pocket)[name]
+        packages = index_on(date, pocket, kind)
+        if name in packages:
+            return packages[name]
     raise SystemExit(f"Ubuntu {release} had no {name} on {date}.")
 
 
@@ -76,29 +88,36 @@ def unpack(package, date, folder):
         subprocess.run(["dpkg-deb", "-x", file.name, folder], check=True)
 
 
-def point_to_folder(folder):
+def point_to_folder(folder, libraries):
     """Make each driver's description name the library in this folder, not the system's."""
-    for path in (folder / "usr/share/vulkan/icd.d").glob("*.json"):
+    for path in (folder / DRIVERS).glob("*.json"):
         about = json.loads(path.read_text())
         name = pathlib.Path(about["ICD"]["library_path"]).name
-        about["ICD"]["library_path"] = f"../../../../{LIBRARIES}/{name}"
+        about["ICD"]["library_path"] = f"../../../../{libraries}/{name}"
         path.write_text(json.dumps(about, indent=4) + "\n")
 
 
-def fetch(date, release, versions):
-    """Unpack the Mesa of a date into versions/VERSION and return that folder."""
-    mesa = package_on(MESA, date, release)
-    folder = pathlib.Path(versions) / mesa["Version"]
-    if folder.exists():
-        return folder
+def fetch_kind(date, release, folder, kind):
+    """Unpack the 64-bit or the 32-bit drivers of a date into a new folder."""
+    mesa = package_on(MESA, date, release, kind)
     folder.parent.mkdir(parents=True, exist_ok=True)
     # Unpacked under another name first, so a stopped download never looks complete.
-    with tempfile.TemporaryDirectory(dir=folder.parent) as half_done:
+    with tempfile.TemporaryDirectory(dir=folder.parent, prefix=".part") as half_done:
         part = pathlib.Path(half_done) / "mesa"
         for name in filter(None, [MESA, llvm_package(mesa)]):
-            unpack(package_on(name, date, release), date, part)
-        point_to_folder(part)
+            unpack(package_on(name, date, release, kind), date, part)
+        point_to_folder(part, KINDS[kind][1])
         part.rename(folder)
+
+
+def fetch(date, release, versions, kinds=("amd64",)):
+    """Unpack the Mesa of a date into versions/VERSION and return that folder."""
+    version = package_on(MESA, date, release)["Version"]
+    folder = pathlib.Path(versions) / version
+    for kind in kinds:
+        place = folder / KINDS[kind][0]
+        if not place.exists():
+            fetch_kind(date, release, place, kind)
     return folder
 
 
@@ -125,13 +144,13 @@ def updates_between(start, end, version_on):
     return found
 
 
-def fetch_all(start, end, release, versions):
+def fetch_all(start, end, release, versions, kinds):
     """Unpack every Mesa that Ubuntu had between two dates."""
     def version_on(date):
         return package_on(MESA, date, release)["Version"]
 
     for date in updates_between(start, end, version_on).values():
-        yield fetch(date, release, versions)
+        yield fetch(date, release, versions, kinds)
 
 
 def missing_libraries(folder):
@@ -139,11 +158,12 @@ def missing_libraries(folder):
 
     Returns them with the drivers that need them, like {"libLLVM.so.19.1": ["lvp"]}.
     """
-    libraries = pathlib.Path(folder).resolve() / LIBRARIES
+    folders = library_folders(pathlib.Path(folder).resolve())
+    settings = os.environ | {"LD_LIBRARY_PATH": ":".join(map(str, folders))}
     missing = {}
-    for driver in sorted(libraries.glob("libvulkan_*.so")):
-        found = subprocess.run(["ldd", driver], capture_output=True, text=True,
-                               env=os.environ | {"LD_LIBRARY_PATH": str(libraries)}).stdout
-        for name in re.findall(r"^\s*(\S+) => not found", found, re.M):
-            missing.setdefault(name, []).append(driver.stem.removeprefix("libvulkan_"))
+    for libraries in folders:
+        for driver in sorted(libraries.glob("libvulkan_*.so")):
+            found = subprocess.run(["ldd", driver], capture_output=True, text=True, env=settings)
+            for name in re.findall(r"^\s*(\S+) => not found", found.stdout, re.M):
+                missing.setdefault(name, []).append(driver.stem.removeprefix("libvulkan_"))
     return missing
