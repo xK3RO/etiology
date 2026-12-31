@@ -6,6 +6,7 @@ import lzma
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import tempfile
 import urllib.error
@@ -60,7 +61,7 @@ def index_on(date, pocket, kind):
         if error.code != 404:
             raise
         return {}
-    return {name: about for name, about in packages.items() if name.startswith((MESA, "libllvm"))}
+    return {name: about for name, about in packages.items() if name.startswith((MESA, "lib", "zlib"))}
 
 
 def package_on(name, date, release, kind="amd64"):
@@ -118,7 +119,44 @@ def fetch(date, release, versions, kinds=("amd64",)):
         place = folder / KINDS[kind][0]
         if not place.exists():
             fetch_kind(date, release, place, kind)
+            add_missing(folder, date, release, kind)
     return folder
+
+
+def needed_packages(package):
+    """The names in a package's Depends line, without versions. Takes the first of a|b."""
+    parts = package.get("Depends", "").split(",")
+    return [re.split(r"[ (:|]", part.strip())[0] for part in parts if part.strip()]
+
+
+def libraries_in(folder):
+    return {path.name: path for path in folder.rglob("*.so*") if path.exists()}
+
+
+def add_missing(folder, date, release, kind):
+    """Add libraries from that date that the system doesn't have, or no longer has.
+
+    Only the missing files are copied. Whole packages would also replace libraries of the
+    system, and the game should keep using those.
+    """
+    target = folder / KINDS[kind][0] / KINDS[kind][1]
+    mesa = package_on(MESA, date, release, kind)
+    names = [name for name in [llvm_package(mesa), *needed_packages(mesa)] if name]
+    done = set()
+    while names and missing_libraries(folder):
+        name = names.pop(0)
+        if name in done or not name.startswith(("lib", "zlib")):
+            continue
+        done.add(name)
+        package = package_on(name, date, release, kind)
+        with tempfile.TemporaryDirectory() as unpacked:
+            unpack(package, date, unpacked)
+            found = libraries_in(pathlib.Path(unpacked))
+            # One library of a package can need another one from the same package.
+            while wanted := missing_libraries(folder).keys() & found.keys():
+                for library in wanted:
+                    shutil.copy(found.pop(library), target / library)
+        names += needed_packages(package)
 
 
 def updates_between(start, end, version_on):

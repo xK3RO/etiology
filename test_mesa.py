@@ -29,6 +29,11 @@ class MesaTest(unittest.TestCase):
         self.assertEqual(mesa.llvm_package({"Depends": "libllvm17t64, zlib1g"}), "libllvm17t64")
         self.assertIsNone(mesa.llvm_package({"Depends": "zlib1g"}))
 
+    def test_reads_what_a_package_needs(self):
+        package = {"Depends": "libc6 (>= 2.38), python3:any, libxml2 (>= 2.7.4), libtinfo6 | libtinfo5"}
+        self.assertEqual(mesa.needed_packages(package), ["libc6", "python3", "libxml2", "libtinfo6"])
+        self.assertEqual(mesa.needed_packages({}), [])
+
     def test_drivers_point_into_their_folder(self):
         for library in ["libvulkan_lvp.so", "/usr/lib/x86_64-linux-gnu/libvulkan_lvp.so"]:
             with tempfile.TemporaryDirectory() as folder:

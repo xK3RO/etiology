@@ -71,8 +71,10 @@ A bad driver can freeze the whole computer. If that happens, restart it and give
 same command again with `--resume`. The version that was running counts as failed, and
 the ones before it don't run again.
 
-An older Mesa can need a library that your system doesn't have. `fetch` says so right
-away, and `python3 etiology.py list` shows it again for every version you have.
+On a newer Ubuntu you can also test the Mesa of an older one, such as with
+`--release noble` for 24.04. If your system no longer has a library which that Mesa
+needs, `fetch` adds it to the version's folder. If something is still missing it says so,
+and `python3 etiology.py list` shows it again for every version you have.
 
 If the program can't use a version, the search skips it and tries one next to it.
 
@@ -101,9 +103,10 @@ An old driver also misses newer security fixes, so go back when there is a fix.
 
 ## What it was tested on
 
-It has only been tested on Ubuntu 24.04 with `vkcube`, `vulkaninfo`, a small
-32-bit program (`tests/devices.c`) and Mesa's software driver, which draws on the CPU. It hasn't been tested on a real graphics
-card, with a real game, or with Proton yet.
+It has only been tested on Ubuntu 24.04 and 26.04 with `vkcube`, `vulkaninfo`, a small
+program (`tests/devices.c`, also as 32-bit on 24.04) and Mesa's software driver, which
+draws on the CPU. On 26.04, that was in a container. It hasn't been tested on a real
+graphics card, with a real game, or with Proton yet.
 
 ## How it works
 
