@@ -28,6 +28,11 @@ class LaunchTest(unittest.TestCase):
         self.assertEqual(launch.judge(code), ("still running", True))
         self.assertEqual(launch.judge(code, must_exit=True), ("hung", False))
 
+    def test_a_game_that_outlives_its_launcher(self):
+        self.assertEqual(self.run_shell("setsid sleep 30 &", seconds=0.5), None)
+        self.assertEqual(self.run_shell("sleep 0.3 &"), 0)
+        self.assertEqual(self.run_shell("sleep 30 & exit 3"), 3)
+
     def test_the_program_gets_the_chosen_driver(self):
         self.assertEqual(self.run_shell('test -f "$VK_DRIVER_FILES"'), 0)
         self.assertEqual(self.run_shell('test -z "$(ls "$MESA_SHADER_CACHE_DIR")"'), 0)

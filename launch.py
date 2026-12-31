@@ -7,7 +7,7 @@ import tempfile
 import time
 
 from mesa import LIBRARIES
-from processes import adopt_orphans, started_by_us, stop_all
+from processes import adopt_orphans, clean_up, started_by_us, stop_all
 
 
 def driver_files(folder, driver=None):
@@ -43,6 +43,14 @@ def loaded_drivers():
     return found
 
 
+def still_running(process):
+    """A launcher can close normally while the game it started goes on."""
+    if process.poll() is None:
+        return True
+    clean_up()
+    return process.returncode == 0 and bool(started_by_us())
+
+
 def launch(command, folder, seconds, driver=None, output=None):
     """Run the command. Returns its exit code, or None if it still ran at the end,
     and every driver file it loaded. Vulkan loads all the drivers it may use, also the
@@ -56,10 +64,10 @@ def launch(command, folder, seconds, driver=None, output=None):
                                    start_new_session=True, stdout=output, stderr=output)
         end = time.monotonic() + seconds
         try:
-            while process.poll() is None and time.monotonic() < end:
+            while still_running(process) and time.monotonic() < end:
                 loaded |= loaded_drivers()
                 time.sleep(0.01)
-            code = process.returncode
+            code = None if still_running(process) else process.returncode
         finally:  # also after Ctrl+C
             stop_all()
     return code, loaded
