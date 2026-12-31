@@ -7,6 +7,7 @@ import tempfile
 import time
 
 from mesa import LIBRARIES
+from processes import adopt_orphans, started_by_us, stop_all
 
 
 def driver_files(folder, driver=None):
@@ -27,20 +28,10 @@ def environment(folder, cache, driver=None):
     }
 
 
-def group_members(group):
-    """Every process that the program started, unless it moved to a group of its own."""
-    for path in pathlib.Path("/proc").glob("[0-9]*"):
-        try:
-            if os.getpgid(int(path.name)) == group:
-                yield path
-        except ProcessLookupError:
-            pass
-
-
-def loaded_drivers(group):
+def loaded_drivers():
     """The Vulkan driver files that are in the memory of the program right now."""
     found = set()
-    for process in group_members(group):
+    for process in started_by_us():
         try:
             lines = (process / "maps").read_text().splitlines()
         except (FileNotFoundError, ProcessLookupError, PermissionError):
@@ -52,15 +43,6 @@ def loaded_drivers(group):
     return found
 
 
-def stop(process):
-    for kind in [signal.SIGTERM, signal.SIGKILL]:
-        try:
-            os.killpg(process.pid, kind)
-            process.wait(timeout=5)
-        except (ProcessLookupError, subprocess.TimeoutExpired):
-            pass
-
-
 def launch(command, folder, seconds, driver=None, output=None):
     """Run the command. Returns its exit code, or None if it still ran at the end,
     and every driver file it loaded. Vulkan loads all the drivers it may use, also the
@@ -69,14 +51,17 @@ def launch(command, folder, seconds, driver=None, output=None):
     loaded = set()
     # A new shader cache each time, so nothing is left over from another version.
     with tempfile.TemporaryDirectory() as cache:
+        adopt_orphans()
         process = subprocess.Popen(command, env=environment(folder, cache, driver),
                                    start_new_session=True, stdout=output, stderr=output)
         end = time.monotonic() + seconds
-        while process.poll() is None and time.monotonic() < end:
-            loaded |= loaded_drivers(process.pid)
-            time.sleep(0.01)
-        code = process.returncode
-        stop(process)
+        try:
+            while process.poll() is None and time.monotonic() < end:
+                loaded |= loaded_drivers()
+                time.sleep(0.01)
+            code = process.returncode
+        finally:  # also after Ctrl+C
+            stop_all()
     return code, loaded
 
 

@@ -93,4 +93,7 @@ def read_options():
 
 if __name__ == "__main__":
     options = read_options()
-    options.action(options)
+    try:
+        options.action(options)
+    except KeyboardInterrupt:
+        raise SystemExit("\nStopped.")
