@@ -76,6 +76,9 @@ On a newer Ubuntu you can also test the Mesa of an older one, such as with
 needs, `fetch` adds it to the version's folder. If something is still missing it says so,
 and `python3 etiology.py list` shows it again for every version you have.
 
+If you already know more, search only a part, such as
+`--good 24.2.8-1ubuntu1~24.04.1 --bad 25.2.8-0ubuntu0.24.04.5`. Both are tested again, to be sure.
+
 If the program can't use a version, the search skips it and tries one next to it.
 
 This example isn't a bug. It finds where Mesa's software driver moved from Vulkan 1.3

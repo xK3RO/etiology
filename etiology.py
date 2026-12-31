@@ -125,14 +125,21 @@ def search(options):
     def works(folder):
         return progress.test(folder.name, lambda: try_version(folder, options))
 
+    folders = {folder.name: folder for folder in downloaded()}
     try:
-        found = searching.first_failure(downloaded(), works)
+        names = searching.between(list(folders), options.good, options.bad)
+        found = searching.first_failure([folders[name] for name in names], works)
     except ValueError as error:
         raise SystemExit(f"Nothing to find: {error}.")
     print(f"It broke between {found[0].name} and {found[-1].name}.")
     if len(found) > 2:
         print(f"Between those, {len(found) - 2} could not be tested.")
     write_report(options, found)
+
+
+def version_name(text):
+    """Allow versions/24.0.9 as well as 24.0.9."""
+    return pathlib.Path(text).name
 
 
 def add_run_options(parser):
@@ -172,6 +179,10 @@ def read_options():
 
     find = commands.add_parser("search", help="find the first downloaded version that fails")
     find.add_argument("--times", type=int, default=3, help="runs before a version counts as working")
+    find.add_argument("--good", type=version_name,
+                      help="the newest version you know works, instead of the oldest one")
+    find.add_argument("--bad", type=version_name,
+                      help="the oldest version you know fails, instead of the newest one")
     find.add_argument("--resume", action="store_true", help="go on with a search that was cut off")
     add_run_options(find)
     find.set_defaults(action=search)

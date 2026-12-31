@@ -15,6 +15,18 @@ def oldest_first(folders):
     return sorted(folders, key=functools.cmp_to_key(lambda a, b: compare(a.name, b.name)))
 
 
+def between(names, good=None, bad=None):
+    """Keep only the versions from the good one to the bad one. The names go from old to new."""
+    for name in (good, bad):
+        if name and name not in names:
+            raise ValueError(f"{name} isn't downloaded")
+    first = names.index(good) if good else 0
+    last = names.index(bad) if bad else len(names) - 1
+    if first >= last:
+        raise ValueError("the good version must be older than the bad one")
+    return names[first : last + 1]
+
+
 def closest(numbers, middle):
     return min(numbers, key=lambda number: abs(number - middle))
 

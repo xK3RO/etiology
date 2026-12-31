@@ -18,6 +18,15 @@ class SearchTest(unittest.TestCase):
                 self.assertEqual(len(tried), len(set(tried)), "a version was tested twice")
                 self.assertLessEqual(len(tried), 2 + (size - 2).bit_length())
 
+    def test_searches_only_a_part(self):
+        names = ["1", "2", "3", "4"]
+        self.assertEqual(search.between(names), names)
+        self.assertEqual(search.between(names, good="2"), ["2", "3", "4"])
+        self.assertEqual(search.between(names, "2", "3"), ["2", "3"])
+        for good, bad in [("3", "2"), ("2", "2"), ("5", None), (None, "1")]:
+            with self.assertRaises(ValueError):
+                search.between(names, good, bad)
+
     def test_skips_what_cannot_be_tested(self):
         for size in range(3, 9):
             for bad in range(1, size):
