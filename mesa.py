@@ -3,6 +3,7 @@ import functools
 import hashlib
 import json
 import lzma
+import os
 import pathlib
 import re
 import subprocess
@@ -54,7 +55,7 @@ def packages_on(date, release):
 
 
 def llvm_package(mesa):
-    """Mesa's software driver needs one exact LLVM, so it is fetched as well."""
+    """Some drivers need one exact LLVM, so it is fetched as well."""
     match = re.search(r"\blibllvm[\w.]+", mesa["Depends"])
     return match and match[0]
 
@@ -127,3 +128,18 @@ def fetch_all(start, end, release, versions):
 
     for date in updates_between(start, end, version_on).values():
         yield fetch(date, release, versions)
+
+
+def missing_libraries(folder):
+    """Find libraries that neither this folder nor the system has.
+
+    Returns them with the drivers that need them, like {"libLLVM.so.19.1": ["lvp"]}.
+    """
+    libraries = pathlib.Path(folder).resolve() / LIBRARIES
+    missing = {}
+    for driver in sorted(libraries.glob("libvulkan_*.so")):
+        found = subprocess.run(["ldd", driver], capture_output=True, text=True,
+                               env=os.environ | {"LD_LIBRARY_PATH": str(libraries)}).stdout
+        for name in re.findall(r"^\s*(\S+) => not found", found, re.M):
+            missing.setdefault(name, []).append(driver.stem.removeprefix("libvulkan_"))
+    return missing

@@ -57,6 +57,9 @@ It broke between 24.2.8-1ubuntu1~24.04.1 and 25.0.7-0ubuntu0.24.04.2.
 What the program printed in each run is saved in `logs/`, and the end of it is shown
 when a version fails.
 
+An older Mesa can need a library that your system doesn't have. `fetch` says so right
+away, and `python3 etiology.py list` shows it again for every version you have.
+
 If the program can't use a version, the search skips it and tries one next to it.
 
 This example isn't a bug. It finds where Mesa's software driver moved from Vulkan 1.3

@@ -8,13 +8,32 @@ import launch
 import mesa
 import search as searching
 
+VERSIONS = pathlib.Path("versions")
 LOGS = pathlib.Path("logs")  # what the program printed in each run of a search
 
 
 def fetch(options):
     release = options.release or mesa.release_name()
-    for folder in mesa.fetch_all(options.date, options.until or options.date, release, "versions"):
+    for folder in mesa.fetch_all(options.date, options.until or options.date, release, VERSIONS):
         print(folder, flush=True)
+        warn_missing(folder)
+
+
+def warn_missing(folder):
+    for name, drivers in mesa.missing_libraries(folder).items():
+        print(f"  {name} is missing, so these won't work: {', '.join(drivers)}")
+
+
+def downloaded():
+    folders = [path for path in VERSIONS.glob("*") if path.is_dir()]
+    return searching.oldest_first(folders)
+
+
+def show(options):
+    """List the downloaded versions, and what is wrong with them."""
+    for folder in downloaded():
+        print(folder)
+        warn_missing(folder)
 
 
 def by_folder(paths):
@@ -67,9 +86,8 @@ def try_version(folder, options):
 
 
 def search(options):
-    folders = [path for path in pathlib.Path("versions").glob("*") if path.is_dir()]
     try:
-        found = searching.first_failure(searching.oldest_first(folders),
+        found = searching.first_failure(downloaded(),
                                         lambda folder: try_version(folder, options))
     except ValueError as error:
         raise SystemExit(f"Nothing to find: {error}.")
@@ -96,6 +114,8 @@ def read_options():
                      help="a later date, to get every version between the two")
     get.add_argument("--release", help="Ubuntu's code name, such as noble")
     get.set_defaults(action=fetch)
+
+    commands.add_parser("list", help="show the downloaded versions").set_defaults(action=show)
 
     start = commands.add_parser("run", help="run a program with one Mesa version")
     start.add_argument("folder", type=pathlib.Path)
