@@ -57,6 +57,10 @@ It broke between 24.2.8-1ubuntu1~24.04.1 and 25.0.7-0ubuntu0.24.04.2.
 What the program printed in each run is saved in `logs/`, and the end of it is shown
 when a version fails.
 
+A bad driver can freeze the whole computer. If that happens, restart it and give the
+same command again with `--resume`. The version that was running counts as failed, and
+the ones before it don't run again.
+
 An older Mesa can need a library that your system doesn't have. `fetch` says so right
 away, and `python3 etiology.py list` shows it again for every version you have.
 

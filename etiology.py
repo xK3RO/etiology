@@ -7,7 +7,9 @@ import subprocess
 import launch
 import mesa
 import search as searching
+from progress import Progress
 
+PROGRESS = pathlib.Path("search.json")
 VERSIONS = pathlib.Path("versions")
 LOGS = pathlib.Path("logs")  # what the program printed in each run of a search
 
@@ -86,9 +88,14 @@ def try_version(folder, options):
 
 
 def search(options):
+    question = [options.command, options.driver, options.seconds, options.must_exit, options.times]
+    progress = Progress(PROGRESS, question, options.resume)
+
+    def works(folder):
+        return progress.test(folder.name, lambda: try_version(folder, options))
+
     try:
-        found = searching.first_failure(downloaded(),
-                                        lambda folder: try_version(folder, options))
+        found = searching.first_failure(downloaded(), works)
     except ValueError as error:
         raise SystemExit(f"Nothing to find: {error}.")
     print(f"It broke between {found[0].name} and {found[-1].name}.")
@@ -124,6 +131,7 @@ def read_options():
 
     find = commands.add_parser("search", help="find the first downloaded version that fails")
     find.add_argument("--times", type=int, default=3, help="runs before a version counts as working")
+    find.add_argument("--resume", action="store_true", help="go on with a search that was cut off")
     add_run_options(find)
     find.set_defaults(action=search)
     return parser.parse_args()
