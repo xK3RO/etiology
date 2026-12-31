@@ -10,7 +10,7 @@ from mesa import LIBRARIES
 
 
 def driver_files(folder, driver=None):
-    files = sorted((folder / "usr/share/vulkan/icd.d").glob(f"{driver or '*'}*.json"))
+    files = sorted((folder / "usr/share/vulkan/icd.d").glob(f"{driver or ''}*.json"))
     if not files:
         raise SystemExit(f"{folder} has no Vulkan driver named {driver or 'anything'}.")
     return files
