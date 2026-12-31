@@ -15,23 +15,32 @@ def oldest_first(folders):
     return sorted(folders, key=functools.cmp_to_key(lambda a, b: compare(a.name, b.name)))
 
 
+def closest(numbers, middle):
+    return min(numbers, key=lambda number: abs(number - middle))
+
+
 def first_failure(versions, works):
-    """Return the last version that works and the first that fails, by halving.
+    """Find the last version that works and the first that fails, by halving.
 
     The versions go from old to new. The oldest has to work and the newest has to fail,
-    otherwise there is no change to find.
+    otherwise there is no change to find. works(version) can also return None, for a
+    version that can't be tested. Returns all versions from the last good one to the first
+    bad one, so the ones in between are those that couldn't be tested.
     """
     if len(versions) < 2:
         raise ValueError("there must be at least two versions")
-    if not works(versions[0]):
-        raise ValueError(f"the oldest version, {versions[0]}, fails too")
-    if works(versions[-1]):
-        raise ValueError(f"the newest version, {versions[-1]}, works too")
+    if works(versions[0]) is not True:
+        raise ValueError(f"the oldest version, {versions[0]}, doesn't work either")
+    if works(versions[-1]) is not False:
+        raise ValueError(f"the newest version, {versions[-1]}, doesn't fail")
     good, bad = 0, len(versions) - 1
-    while bad - good > 1:
-        middle = (good + bad) // 2
-        if works(versions[middle]):
-            good = middle
-        else:
-            bad = middle
-    return versions[good], versions[bad]
+    untested = set(range(1, bad))
+    while left := [number for number in untested if good < number < bad]:
+        number = closest(left, (good + bad) // 2)
+        untested.remove(number)
+        result = works(versions[number])
+        if result is True:
+            good = number
+        elif result is False:
+            bad = number
+    return versions[good : bad + 1]

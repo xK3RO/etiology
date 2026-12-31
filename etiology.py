@@ -43,7 +43,10 @@ def last_lines(path, count=5):
 
 
 def try_version(folder, options):
-    """Run a version a few times, because some crashes only happen now and then."""
+    """Run a version a few times, because some crashes only happen now and then.
+
+    Returns None if the program didn't use this version, so the runs say nothing about it.
+    """
     LOGS.mkdir(exist_ok=True)
     for number in range(1, options.times + 1):
         log = LOGS / f"{folder.name}-run{number}.txt"
@@ -52,8 +55,9 @@ def try_version(folder, options):
                                          options.driver, file)
         ending, works = launch.judge(code, options.must_exit)
         if not launch.used_only(folder, loaded):
-            raise SystemExit(f"{folder.name} was not used ({ending}), so the search stopped.\n"
-                             + last_lines(log))
+            print(f"SKIP   {folder.name}: {ending}, but the program didn't use this version")
+            print(last_lines(log), end="", flush=True)
+            return None
         if not works:
             print(f"FAILS  {folder.name}: {ending}, run {number} of {options.times}")
             print(last_lines(log), end="", flush=True)
@@ -65,11 +69,13 @@ def try_version(folder, options):
 def search(options):
     folders = [path for path in pathlib.Path("versions").glob("*") if path.is_dir()]
     try:
-        good, bad = searching.first_failure(searching.oldest_first(folders),
-                                            lambda folder: try_version(folder, options))
+        found = searching.first_failure(searching.oldest_first(folders),
+                                        lambda folder: try_version(folder, options))
     except ValueError as error:
         raise SystemExit(f"Nothing to find: {error}.")
-    print(f"It broke between {good.name} and {bad.name}.")
+    print(f"It broke between {found[0].name} and {found[-1].name}.")
+    if len(found) > 2:
+        print(f"Between those, {len(found) - 2} could not be tested.")
 
 
 def add_run_options(parser):

@@ -14,9 +14,24 @@ class SearchTest(unittest.TestCase):
                     tried.append(version)
                     return version < bad
 
-                self.assertEqual(search.first_failure(range(size), works), (bad - 1, bad))
+                self.assertEqual(search.first_failure(range(size), works), range(bad - 1, bad + 1))
                 self.assertEqual(len(tried), len(set(tried)), "a version was tested twice")
                 self.assertLessEqual(len(tried), 2 + (size - 2).bit_length())
+
+    def test_skips_what_cannot_be_tested(self):
+        for size in range(3, 9):
+            for bad in range(1, size):
+                for unknown in range(2 ** (size - 2)):
+                    skipped = {i + 1 for i in range(size - 2) if unknown >> i & 1}
+
+                    def works(version):
+                        return None if version in skipped else version < bad
+
+                    known = [version for version in range(size) if version not in skipped]
+                    first = max(version for version in known if version < bad)
+                    last = min(version for version in known if version >= bad)
+                    found = search.first_failure(range(size), works)
+                    self.assertEqual((found[0], found[-1]), (first, last))
 
     def test_needs_a_change_to_find(self):
         for works in [lambda version: True, lambda version: False]:

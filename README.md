@@ -57,6 +57,8 @@ It broke between 24.2.8-1ubuntu1~24.04.1 and 25.0.7-0ubuntu0.24.04.2.
 What the program printed in each run is saved in `logs/`, and the end of it is shown
 when a version fails.
 
+If the program can't use a version, the search skips it and tries one next to it.
+
 This example isn't a bug. It finds where Mesa's software driver moved from Vulkan 1.3
 to 1.4. The search tests the oldest and the newest version, then keeps testing the
 one in the middle. Each version runs 3 times (change it with `--times`), because some
