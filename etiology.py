@@ -2,9 +2,11 @@
 import argparse
 import datetime
 import pathlib
+import subprocess
 
 import launch
 import mesa
+import search as searching
 
 
 def fetch(options):
@@ -32,6 +34,39 @@ def run(options):
     raise SystemExit(int(not works) if known else 2)
 
 
+def try_version(folder, options):
+    """Run a version a few times, because some crashes only happen now and then."""
+    for number in range(options.times):
+        code, loaded = launch.launch(options.command, folder, options.seconds, options.driver,
+                                     subprocess.DEVNULL)
+        ending, works = launch.judge(code, options.must_exit)
+        if not launch.used_only(folder, loaded):
+            raise SystemExit(f"{folder.name} was not used ({ending}), so the search stopped.")
+        if not works:
+            print(f"FAILS  {folder.name}: {ending}, run {number + 1} of {options.times}")
+            return False
+    print(f"works  {folder.name}: {ending}")
+    return True
+
+
+def search(options):
+    folders = [path for path in pathlib.Path("versions").glob("*") if path.is_dir()]
+    try:
+        good, bad = searching.first_failure(searching.oldest_first(folders),
+                                            lambda folder: try_version(folder, options))
+    except ValueError as error:
+        raise SystemExit(f"Nothing to find: {error}.")
+    print(f"It broke between {good.name} and {bad.name}.")
+
+
+def add_run_options(parser):
+    parser.add_argument("--seconds", type=float, default=20)
+    parser.add_argument("--must-exit", action="store_true",
+                        help="the program should end by itself, so running on is a hang")
+    parser.add_argument("--driver", help="use one driver only, such as radeon or lvp")
+    parser.add_argument("command", nargs="+", help="the program, after --")
+
+
 def read_options():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True)
@@ -43,12 +78,13 @@ def read_options():
 
     start = commands.add_parser("run", help="run a program with one Mesa version")
     start.add_argument("folder", type=pathlib.Path)
-    start.add_argument("--seconds", type=float, default=20)
-    start.add_argument("--must-exit", action="store_true",
-                       help="the program should end by itself, so running on is a hang")
-    start.add_argument("--driver", help="use one driver only, such as radeon or lvp")
-    start.add_argument("command", nargs="+", help="the program, after --")
+    add_run_options(start)
     start.set_defaults(action=run)
+
+    find = commands.add_parser("search", help="find the first downloaded version that fails")
+    find.add_argument("--times", type=int, default=3, help="runs before a version counts as working")
+    add_run_options(find)
+    find.set_defaults(action=search)
     return parser.parse_args()
 
 

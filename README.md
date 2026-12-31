@@ -33,6 +33,26 @@ long counts as a hang. If the program used some other driver, Etiology says so
 instead of giving a result. It can't tell yet whether the picture looks right, or
 whether a game that is still running has frozen.
 
+## Finding the update that broke it
+
+Download a few versions, at least one that works and one that doesn't, then run:
+
+```
+$ python3 etiology.py search --driver lvp --must-exit -- sh -c 'vulkaninfo --summary | grep "apiVersion.*1\.3"'
+works  24.0.5-1ubuntu1: finished
+FAILS  25.2.8-0ubuntu0.24.04.5: stopped with exit code 1, run 1 of 3
+works  24.2.8-1ubuntu1~24.04.1: finished
+FAILS  25.0.7-0ubuntu0.24.04.2: stopped with exit code 1, run 1 of 3
+It broke between 24.2.8-1ubuntu1~24.04.1 and 25.0.7-0ubuntu0.24.04.2.
+```
+
+This example isn't a bug. It finds where Mesa's software driver moved from Vulkan 1.3
+to 1.4. The search tests the oldest and the newest version, then keeps testing the
+one in the middle. Each version runs 3 times (change it with `--times`), because some
+crashes only happen now and then. A crash that is rarer than that can still be missed.
+
+## What it was tested on
+
 It has only been tested on Ubuntu 24.04 with `vkcube`, `vulkaninfo` and Mesa's
 software driver, which draws on the CPU. It hasn't been tested on a real graphics
 card, with a real game, or with Proton yet.
