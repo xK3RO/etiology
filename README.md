@@ -52,10 +52,15 @@ FAILS  25.2.8-0ubuntu0.24.04.5: stopped with exit code 1, run 1 of 3
 works  24.2.8-1ubuntu1~24.04.1: finished
 FAILS  25.0.7-0ubuntu0.24.04.2: stopped with exit code 1, run 1 of 3
 It broke between 24.2.8-1ubuntu1~24.04.1 and 25.0.7-0ubuntu0.24.04.2.
+report.md has the start of a bug report.
 ```
 
 What the program printed in each run is saved in `logs/`, and the end of it is shown
 when a version fails.
+
+`report.md` lists both versions, your system and card, and a link to the changes in Mesa
+between the two. If both are the same Mesa, it says that Ubuntu's package is the cause.
+Read it before you post it anywhere, since it also has your command and its output.
 
 A bad driver can freeze the whole computer. If that happens, restart it and give the
 same command again with `--resume`. The version that was running counts as failed, and

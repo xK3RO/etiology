@@ -6,9 +6,11 @@ import subprocess
 
 import launch
 import mesa
+import report
 import search as searching
 from progress import Progress
 
+REPORT = pathlib.Path("report.md")
 PROGRESS = pathlib.Path("search.json")
 VERSIONS = pathlib.Path("versions")
 LOGS = pathlib.Path("logs")  # what the program printed in each run of a search
@@ -59,8 +61,26 @@ def run(options):
 
 
 def last_lines(path, count=5):
-    lines = path.read_text(errors="replace").splitlines()
-    return "".join(f"         | {line}\n" for line in lines[-count:])
+    return path.read_text(errors="replace").splitlines()[-count:]
+
+
+def show_log(path):
+    for line in last_lines(path):
+        print(f"         | {line}", flush=True)
+
+
+def log_path(folder, number):
+    return LOGS / f"{folder.name}-run{number}.txt"
+
+
+def write_report(options, found):
+    good, *untested, bad = [folder.name for folder in found]
+    logs = [log_path(found[-1], number) for number in range(1, options.times + 1)]
+    logs = [log for log in logs if log.exists()]
+    # The last run is the one that failed, since a version isn't run again after that.
+    log = last_lines(logs[-1], 20) if logs else []
+    report.write(REPORT, options, good, bad, untested, log)
+    print(f"{REPORT} has the start of a bug report.")
 
 
 def try_version(folder, options):
@@ -70,18 +90,18 @@ def try_version(folder, options):
     """
     LOGS.mkdir(exist_ok=True)
     for number in range(1, options.times + 1):
-        log = LOGS / f"{folder.name}-run{number}.txt"
+        log = log_path(folder, number)
         with log.open("w") as file:
             code, loaded = launch.launch(options.command, folder, options.seconds,
                                          options.driver, file)
         ending, works = launch.judge(code, options.must_exit)
         if not launch.used_only(folder, loaded):
             print(f"SKIP   {folder.name}: {ending}, but the program didn't use this version")
-            print(last_lines(log), end="", flush=True)
+            show_log(log)
             return None
         if not works:
             print(f"FAILS  {folder.name}: {ending}, run {number} of {options.times}")
-            print(last_lines(log), end="", flush=True)
+            show_log(log)
             return False
     print(f"works  {folder.name}: {ending}", flush=True)
     return True
@@ -101,6 +121,7 @@ def search(options):
     print(f"It broke between {found[0].name} and {found[-1].name}.")
     if len(found) > 2:
         print(f"Between those, {len(found) - 2} could not be tested.")
+    write_report(options, found)
 
 
 def add_run_options(parser):
