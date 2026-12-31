@@ -39,19 +39,25 @@ def read_index(text):
     return packages
 
 
-def packages_on(date, release):
-    """The packages Ubuntu offered on a date. Updates win over the first release."""
-    packages = {}
-    for pocket in [release, f"{release}-updates"]:
-        url = f"{ARCHIVE}/{date:%Y%m%d}T000000Z/dists/{pocket}/main/binary-amd64/Packages.xz"
-        try:
-            packages |= read_index(lzma.decompress(download(url)).decode())
-        except urllib.error.HTTPError as error:
-            if error.code != 404:
-                raise
-    if MESA not in packages:
-        raise SystemExit(f"Ubuntu {release} had no {MESA} on {date}.")
-    return packages
+@functools.cache
+def index_on(date, pocket):
+    """The packages in one part of the archive that matter here, on a date."""
+    url = f"{ARCHIVE}/{date:%Y%m%d}T000000Z/dists/{pocket}/main/binary-amd64/Packages.xz"
+    try:
+        packages = read_index(lzma.decompress(download(url)).decode())
+    except urllib.error.HTTPError as error:
+        if error.code != 404:
+            raise
+        return {}
+    return {name: about for name, about in packages.items() if name.startswith((MESA, "libllvm"))}
+
+
+def package_on(name, date, release):
+    """Updates come before the first release, which is only read if it is needed."""
+    for pocket in [f"{release}-updates", release]:
+        if name in index_on(date, pocket):
+            return index_on(date, pocket)[name]
+    raise SystemExit(f"Ubuntu {release} had no {name} on {date}.")
 
 
 def llvm_package(mesa):
@@ -81,8 +87,7 @@ def point_to_folder(folder):
 
 def fetch(date, release, versions):
     """Unpack the Mesa of a date into versions/VERSION and return that folder."""
-    packages = packages_on(date, release)
-    mesa = packages[MESA]
+    mesa = package_on(MESA, date, release)
     folder = pathlib.Path(versions) / mesa["Version"]
     if folder.exists():
         return folder
@@ -91,7 +96,7 @@ def fetch(date, release, versions):
     with tempfile.TemporaryDirectory(dir=folder.parent) as half_done:
         part = pathlib.Path(half_done) / "mesa"
         for name in filter(None, [MESA, llvm_package(mesa)]):
-            unpack(packages[name], date, part)
+            unpack(package_on(name, date, release), date, part)
         point_to_folder(part)
         part.rename(folder)
     return folder
@@ -122,9 +127,8 @@ def updates_between(start, end, version_on):
 
 def fetch_all(start, end, release, versions):
     """Unpack every Mesa that Ubuntu had between two dates."""
-    @functools.cache
     def version_on(date):
-        return packages_on(date, release)[MESA]["Version"]
+        return package_on(MESA, date, release)["Version"]
 
     for date in updates_between(start, end, version_on).values():
         yield fetch(date, release, versions)

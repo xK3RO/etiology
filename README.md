@@ -37,7 +37,7 @@ whether a game that is still running has frozen.
 
 First download every version Ubuntu had between a date when the game worked and one
 when it didn't. May 2024 to December 2026 on Ubuntu 24.04 is 12 versions,
-2.4 GB on disk, and took about 4 minutes:
+2.4 GB on disk, and takes a few minutes:
 
 ```
 python3 etiology.py fetch 2024-05-01 2026-12-01
