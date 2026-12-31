@@ -10,8 +10,9 @@ import search as searching
 
 
 def fetch(options):
-    folder = mesa.fetch(options.date, options.release or mesa.release_name(), "versions")
-    print(folder)
+    release = options.release or mesa.release_name()
+    for folder in mesa.fetch_all(options.date, options.until or options.date, release, "versions"):
+        print(folder, flush=True)
 
 
 def by_folder(paths):
@@ -73,6 +74,8 @@ def read_options():
 
     get = commands.add_parser("fetch", help="download the Mesa that Ubuntu had on a date")
     get.add_argument("date", type=datetime.date.fromisoformat, help="such as 2025-03-01")
+    get.add_argument("until", type=datetime.date.fromisoformat, nargs="?",
+                     help="a later date, to get every version between the two")
     get.add_argument("--release", help="Ubuntu's code name, such as noble")
     get.set_defaults(action=fetch)
 

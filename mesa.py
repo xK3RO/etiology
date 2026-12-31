@@ -1,4 +1,5 @@
 """Get old Mesa versions from Ubuntu's snapshot archive, without installing them."""
+import functools
 import hashlib
 import json
 import lzma
@@ -93,3 +94,36 @@ def fetch(date, release, versions):
         point_to_folder(part)
         part.rename(folder)
     return folder
+
+
+def updates_between(start, end, version_on):
+    """List the first known date of every version from start to end.
+
+    Looks at both ends, and only looks between them when they differ. A version that came
+    and went between two dates with the same version is missed, which Ubuntu avoids by
+    only ever moving forward.
+    """
+    found = {version_on(start): start}
+
+    def look(early, late):
+        if version_on(early) == version_on(late):
+            return
+        if (late - early).days == 1:
+            found[version_on(late)] = late
+            return
+        middle = early + (late - early) // 2
+        look(early, middle)
+        look(middle, late)
+
+    look(start, end)
+    return found
+
+
+def fetch_all(start, end, release, versions):
+    """Unpack every Mesa that Ubuntu had between two dates."""
+    @functools.cache
+    def version_on(date):
+        return packages_on(date, release)[MESA]["Version"]
+
+    for date in updates_between(start, end, version_on).values():
+        yield fetch(date, release, versions)

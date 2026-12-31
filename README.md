@@ -35,7 +35,15 @@ whether a game that is still running has frozen.
 
 ## Finding the update that broke it
 
-Download a few versions, at least one that works and one that doesn't, then run:
+First download every version Ubuntu had between a date when the game worked and one
+when it didn't. May 2024 to December 2026 on Ubuntu 24.04 is 12 versions, 2.4 GB on disk, and took
+about 4 minutes:
+
+```
+python3 etiology.py fetch 2024-05-01 2026-12-01
+```
+
+Then search. With 5 versions downloaded:
 
 ```
 $ python3 etiology.py search --driver lvp --must-exit -- sh -c 'vulkaninfo --summary | grep "apiVersion.*1\.3"'

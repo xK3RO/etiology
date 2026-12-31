@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 
 import mesa
@@ -35,6 +36,18 @@ class MesaTest(unittest.TestCase):
                 path = json.loads(file.read_text())["ICD"]["library_path"]
                 self.assertEqual((file.parent / path).resolve(),
                                  (Path(folder) / mesa.LIBRARIES / "libvulkan_lvp.so").resolve())
+
+    def test_finds_every_update_between_two_dates(self):
+        start = date(2026, 1, 1)
+        changes = {0: "a", 1: "b", 40: "c", 41: "d", 199: "e"}
+
+        def version_on(day):
+            return changes[max(at for at in changes if at <= (day - start).days)]
+
+        found = mesa.updates_between(start, start + timedelta(199), version_on)
+        self.assertEqual({name: (day - start).days for name, day in found.items()},
+                         {name: day for day, name in changes.items()})
+        self.assertEqual(mesa.updates_between(start, start, version_on), {"a": start})
 
 
 if __name__ == "__main__":
