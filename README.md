@@ -20,11 +20,18 @@ else to install.
 $ python3 etiology.py fetch 2024-10-01
 versions/24.0.9-0ubuntu0.1
 
-$ python3 etiology.py run versions/24.0.9-0ubuntu0.1 -- vkcube
+$ python3 etiology.py run versions/24.0.9-0ubuntu0.1 --driver lvp -- vkcube
 Selected GPU 0: llvmpipe (LLVM 17.0.6, 256 bits), type: Cpu
-still running, stopped
-driver used: /home/user/etiology/versions/24.0.9-0ubuntu0.1/usr/lib/x86_64-linux-gnu/libvulkan_lvp.so
+works: still running
+loaded lvp from /home/user/etiology/versions/24.0.9-0ubuntu0.1/usr/lib/x86_64-linux-gnu
 ```
+
+A run works if the program is still going after 20 seconds (change it with
+`--seconds`) or ends normally. It fails if the program crashes or ends with an
+error. For a program that should end by itself, add `--must-exit`, and running too
+long counts as a hang. If the program used some other driver, Etiology says so
+instead of giving a result. It can't tell yet whether the picture looks right, or
+whether a game that is still running has frozen.
 
 It has only been tested on Ubuntu 24.04 with `vkcube`, `vulkaninfo` and Mesa's
 software driver, which draws on the CPU. It hasn't been tested on a real graphics
@@ -38,7 +45,8 @@ card, with a real game, or with Proton yet.
 2. `launch.py` sets `VK_DRIVER_FILES`, which tells Vulkan which driver to use, only
    for the program being tested. Each run gets a new, empty shader cache.
 3. While the program runs, it reads `/proc/PID/maps` to see which driver files are
-   in memory.
+   in memory. Vulkan loads the drivers for every kind of card, so name yours to test
+   only that one, such as `--driver radeon` for AMD.
 
 Vulkan ignores `VK_DRIVER_FILES` for programs that run as root through `sudo` or
 similar, so don't start games that way.

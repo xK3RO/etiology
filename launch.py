@@ -62,7 +62,10 @@ def stop(process):
 
 
 def launch(command, folder, seconds, driver=None, output=None):
-    """Run the command. Returns its exit code, or None if it still ran at the end."""
+    """Run the command. Returns its exit code, or None if it still ran at the end,
+    and every driver file it loaded. Vulkan loads all the drivers it may use, also the
+    ones for other graphics cards.
+    """
     loaded = set()
     # A new shader cache each time, so nothing is left over from another version.
     with tempfile.TemporaryDirectory() as cache:
@@ -75,3 +78,20 @@ def launch(command, folder, seconds, driver=None, output=None):
         code = process.returncode
         stop(process)
     return code, loaded
+
+
+def judge(code, must_exit=False):
+    """Say in words how a run ended, and whether that counts as working."""
+    if code is None:
+        return ("hung", False) if must_exit else ("still running", True)
+    # Shells and wrappers such as xvfb-run report a signal as 128 plus its number.
+    number = -code if code < 0 else code - 128
+    if number in {kind.value for kind in signal.Signals}:
+        return f"crashed ({signal.Signals(number).name})", False
+    return (f"stopped with exit code {code}", False) if code else ("finished", True)
+
+
+def used_only(folder, loaded):
+    """Did every driver come from this folder? If not, the run says nothing about it."""
+    folder = pathlib.Path(folder).resolve()
+    return bool(loaded) and all(pathlib.Path(path).is_relative_to(folder) for path in loaded)

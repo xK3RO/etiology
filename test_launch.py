@@ -1,0 +1,43 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+import launch
+
+
+class LaunchTest(unittest.TestCase):
+    def run_shell(self, text, seconds=5):
+        """Run a shell line with a made-up Mesa folder that has one driver."""
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "usr/share/vulkan/icd.d/lvp.json"
+            file.parent.mkdir(parents=True)
+            file.touch()
+            return launch.launch(["sh", "-c", text], folder, seconds)[0]
+
+    def test_how_a_program_ends(self):
+        for text, ending in [
+            ("true", ("finished", True)),
+            ("exit 3", ("stopped with exit code 3", False)),
+            ("kill -SEGV $$", ("crashed (SIGSEGV)", False)),
+            ("sh -c 'kill -ABRT $$'; exit $?", ("crashed (SIGABRT)", False)),
+        ]:
+            self.assertEqual(launch.judge(self.run_shell(text)), ending, text)
+
+    def test_running_too_long(self):
+        code = self.run_shell("sleep 30", seconds=0.2)
+        self.assertEqual(launch.judge(code), ("still running", True))
+        self.assertEqual(launch.judge(code, must_exit=True), ("hung", False))
+
+    def test_the_program_gets_the_chosen_driver(self):
+        self.assertEqual(self.run_shell('test -f "$VK_DRIVER_FILES"'), 0)
+        self.assertEqual(self.run_shell('test -z "$(ls "$MESA_SHADER_CACHE_DIR")"'), 0)
+
+    def test_a_driver_from_elsewhere_does_not_count(self):
+        ours, system = "/m/25.0/usr/lib/libvulkan_lvp.so", "/usr/lib/libvulkan_lvp.so"
+        self.assertTrue(launch.used_only("/m/25.0", {ours}))
+        self.assertFalse(launch.used_only("/m/25.0", {ours, system}))
+        self.assertFalse(launch.used_only("/m/25.0", set()))
+
+
+if __name__ == "__main__":
+    unittest.main()
