@@ -36,8 +36,8 @@ whether a game that is still running has frozen.
 ## Finding the update that broke it
 
 First download every version Ubuntu had between a date when the game worked and one
-when it didn't. May 2024 to December 2026 on Ubuntu 24.04 is 12 versions, 2.4 GB on disk, and took
-about 4 minutes:
+when it didn't. May 2024 to December 2026 on Ubuntu 24.04 is 12 versions,
+2.4 GB on disk, and took about 4 minutes:
 
 ```
 python3 etiology.py fetch 2024-05-01 2026-12-01
@@ -53,6 +53,9 @@ works  24.2.8-1ubuntu1~24.04.1: finished
 FAILS  25.0.7-0ubuntu0.24.04.2: stopped with exit code 1, run 1 of 3
 It broke between 24.2.8-1ubuntu1~24.04.1 and 25.0.7-0ubuntu0.24.04.2.
 ```
+
+What the program printed in each run is saved in `logs/`, and the end of it is shown
+when a version fails.
 
 This example isn't a bug. It finds where Mesa's software driver moved from Vulkan 1.3
 to 1.4. The search tests the oldest and the newest version, then keeps testing the

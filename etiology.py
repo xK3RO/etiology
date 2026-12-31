@@ -8,6 +8,8 @@ import launch
 import mesa
 import search as searching
 
+LOGS = pathlib.Path("logs")  # what the program printed in each run of a search
+
 
 def fetch(options):
     release = options.release or mesa.release_name()
@@ -35,18 +37,28 @@ def run(options):
     raise SystemExit(int(not works) if known else 2)
 
 
+def last_lines(path, count=5):
+    lines = path.read_text(errors="replace").splitlines()
+    return "".join(f"         | {line}\n" for line in lines[-count:])
+
+
 def try_version(folder, options):
     """Run a version a few times, because some crashes only happen now and then."""
-    for number in range(options.times):
-        code, loaded = launch.launch(options.command, folder, options.seconds, options.driver,
-                                     subprocess.DEVNULL)
+    LOGS.mkdir(exist_ok=True)
+    for number in range(1, options.times + 1):
+        log = LOGS / f"{folder.name}-run{number}.txt"
+        with log.open("w") as file:
+            code, loaded = launch.launch(options.command, folder, options.seconds,
+                                         options.driver, file)
         ending, works = launch.judge(code, options.must_exit)
         if not launch.used_only(folder, loaded):
-            raise SystemExit(f"{folder.name} was not used ({ending}), so the search stopped.")
+            raise SystemExit(f"{folder.name} was not used ({ending}), so the search stopped.\n"
+                             + last_lines(log))
         if not works:
-            print(f"FAILS  {folder.name}: {ending}, run {number + 1} of {options.times}")
+            print(f"FAILS  {folder.name}: {ending}, run {number} of {options.times}")
+            print(last_lines(log), end="", flush=True)
             return False
-    print(f"works  {folder.name}: {ending}")
+    print(f"works  {folder.name}: {ending}", flush=True)
     return True
 
 
