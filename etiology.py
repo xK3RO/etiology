@@ -49,11 +49,11 @@ def by_folder(paths):
 
 
 def run(options):
-    code, loaded = launch.launch(options.command, options.folder, options.seconds, options.driver)
-    ending, works = launch.judge(code, options.must_exit)
-    known = launch.used_only(options.folder, loaded)
+    result = launch.launch(options.command, options.folder, options.seconds, options.driver)
+    ending, works = launch.judge(result, options.must_exit, options.may_idle)
+    known = launch.used_only(options.folder, result.loaded)
     print(f"{('works' if works else 'FAILS') if known else 'UNKNOWN'}: {ending}")
-    for folder, names in by_folder(loaded).items():
+    for folder, names in by_folder(result.loaded).items():
         print(f"loaded {', '.join(names)} from {folder}")
     if not known:
         print("The program did not use this Mesa, so the result says nothing about it.")
@@ -92,10 +92,9 @@ def try_version(folder, options):
     for number in range(1, options.times + 1):
         log = log_path(folder, number)
         with log.open("w") as file:
-            code, loaded = launch.launch(options.command, folder, options.seconds,
-                                         options.driver, file)
-        ending, works = launch.judge(code, options.must_exit)
-        if not launch.used_only(folder, loaded):
+            result = launch.launch(options.command, folder, options.seconds, options.driver, file)
+        ending, works = launch.judge(result, options.must_exit, options.may_idle)
+        if not launch.used_only(folder, result.loaded):
             print(f"SKIP   {folder.name}: {ending}, but the program didn't use this version")
             show_log(log)
             return None
@@ -108,7 +107,8 @@ def try_version(folder, options):
 
 
 def search(options):
-    question = [options.command, options.driver, options.seconds, options.must_exit, options.times]
+    question = [options.command, options.driver, options.seconds, options.must_exit,
+                options.may_idle, options.times]
     progress = Progress(PROGRESS, question, options.resume)
 
     def works(folder):
@@ -128,6 +128,8 @@ def add_run_options(parser):
     parser.add_argument("--seconds", type=float, default=20)
     parser.add_argument("--must-exit", action="store_true",
                         help="the program should end by itself, so running on is a hang")
+    parser.add_argument("--may-idle", action="store_true",
+                        help="the program may do nothing for a while, so don't call that frozen")
     parser.add_argument("--driver", help="use one driver only, such as radeon or lvp")
     parser.add_argument("command", nargs="+", help="the program, after --")
 

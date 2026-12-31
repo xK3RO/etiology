@@ -7,12 +7,15 @@ import launch
 
 class LaunchTest(unittest.TestCase):
     def run_shell(self, text, seconds=5):
+        return self.run_and_watch(text, seconds).code
+
+    def run_and_watch(self, text, seconds=5):
         """Run a shell line with a made-up Mesa folder that has one driver."""
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder) / "usr/share/vulkan/icd.d/lvp.json"
             file.parent.mkdir(parents=True)
             file.touch()
-            return launch.launch(["sh", "-c", text], folder, seconds)[0]
+            return launch.launch(["sh", "-c", text], folder, seconds)
 
     def test_how_a_program_ends(self):
         for text, ending in [
@@ -21,12 +24,17 @@ class LaunchTest(unittest.TestCase):
             ("kill -SEGV $$", ("crashed (SIGSEGV)", False)),
             ("sh -c 'kill -ABRT $$'; exit $?", ("crashed (SIGABRT)", False)),
         ]:
-            self.assertEqual(launch.judge(self.run_shell(text)), ending, text)
+            self.assertEqual(launch.judge(self.run_and_watch(text)), ending, text)
 
     def test_running_too_long(self):
-        code = self.run_shell("sleep 30", seconds=0.2)
-        self.assertEqual(launch.judge(code), ("still running", True))
-        self.assertEqual(launch.judge(code, must_exit=True), ("hung", False))
+        busy = self.run_and_watch("while :; do :; done", seconds=0.5)
+        self.assertEqual(launch.judge(busy), ("still running", True))
+        self.assertEqual(launch.judge(busy, must_exit=True), ("hung", False))
+
+    def test_doing_nothing_is_frozen(self):
+        idle = self.run_and_watch("sleep 30", seconds=0.5)
+        self.assertEqual(launch.judge(idle)[1], False)
+        self.assertEqual(launch.judge(idle, may_idle=True), ("still running", True))
 
     def test_a_game_that_outlives_its_launcher(self):
         self.assertEqual(self.run_shell("setsid sleep 30 &", seconds=0.5), None)

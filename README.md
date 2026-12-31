@@ -30,8 +30,10 @@ A run works if the program is still going after 20 seconds (change it with
 `--seconds`) or ends normally. It fails if the program crashes or ends with an
 error. For a program that should end by itself, add `--must-exit`, and running too
 long counts as a hang. If the program used some other driver, Etiology says so
-instead of giving a result. It can't tell yet whether the picture looks right, or
-whether a game that is still running has frozen.
+instead of giving a result. It can't tell yet whether the picture looks right.
+
+A game that is still running but used no processor time in the last 5 seconds counts as
+frozen. Add `--may-idle` for a program that is allowed to do nothing for a while.
 
 ## Finding the update that broke it
 

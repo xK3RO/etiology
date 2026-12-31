@@ -13,9 +13,24 @@ def adopt_orphans():
     ctypes.CDLL(None).prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0)
 
 
-def parent_of(process):
+def read_stat(process):
     # The name is in brackets and can have spaces in it, so read from the last bracket on.
-    return int((process / "stat").read_text().rpartition(")")[2].split()[1])
+    return (process / "stat").read_text().rpartition(")")[2].split()
+
+
+def parent_of(process):
+    return int(read_stat(process)[1])
+
+
+def time_used():
+    """The processor time that each process has used so far."""
+    used = {}
+    for path in started_by_us():
+        try:
+            used[path.name] = tuple(read_stat(path)[11:13])  # in the program, and in Linux for it
+        except (FileNotFoundError, ProcessLookupError):
+            pass
+    return used
 
 
 def started_by_us():

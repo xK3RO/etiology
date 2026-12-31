@@ -5,9 +5,10 @@ import signal
 import subprocess
 import tempfile
 import time
+from typing import NamedTuple
 
 from mesa import LIBRARIES
-from processes import adopt_orphans, clean_up, started_by_us, stop_all
+from processes import adopt_orphans, clean_up, started_by_us, stop_all, time_used
 
 
 def driver_files(folder, driver=None):
@@ -51,30 +52,45 @@ def still_running(process):
     return process.returncode == 0 and bool(started_by_us())
 
 
+class Run(NamedTuple):
+    code: int | None  # None if it still ran at the end
+    # Every driver file it loaded. Vulkan loads all the drivers it may use, also the ones
+    # for other graphics cards.
+    loaded: set
+    frozen: bool = False
+
+
 def launch(command, folder, seconds, driver=None, output=None):
-    """Run the command. Returns its exit code, or None if it still ran at the end,
-    and every driver file it loaded. Vulkan loads all the drivers it may use, also the
-    ones for other graphics cards.
-    """
+    """Run the command for some seconds and watch it. Returns a Run."""
     loaded = set()
+    # A game that draws always needs some processor time. One that waits for a graphics
+    # card that hangs doesn't.
+    quiet_time = min(5, seconds / 2)
     # A new shader cache each time, so nothing is left over from another version.
     with tempfile.TemporaryDirectory() as cache:
         adopt_orphans()
         process = subprocess.Popen(command, env=environment(folder, cache, driver),
                                    start_new_session=True, stdout=output, stderr=output)
         end = time.monotonic() + seconds
+        used = None
         try:
             while still_running(process) and time.monotonic() < end:
                 loaded |= loaded_drivers()
+                if used is None and time.monotonic() > end - quiet_time:
+                    used = time_used()
                 time.sleep(0.01)
-            code = None if still_running(process) else process.returncode
+            running = still_running(process)
+            frozen = running and time_used() == used
         finally:  # also after Ctrl+C
             stop_all()
-    return code, loaded
+    return Run(None if running else process.returncode, loaded, frozen)
 
 
-def judge(code, must_exit=False):
+def judge(run, must_exit=False, may_idle=False):
     """Say in words how a run ended, and whether that counts as working."""
+    code = run.code
+    if code is None and run.frozen and not (must_exit or may_idle):
+        return "frozen, it stopped using the processor", False
     if code is None:
         return ("hung", False) if must_exit else ("still running", True)
     # Shells and wrappers such as xvfb-run report a signal as 128 plus its number.
