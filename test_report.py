@@ -16,7 +16,7 @@ class ReportTest(unittest.TestCase):
         self.assertIn("Report it to Ubuntu", text)
 
     def test_has_what_a_reader_needs(self):
-        options = Namespace(command=["game", "--save", "my save"], driver="radeon", times=3)
+        options = Namespace(command=["game", "--save", "my save"], driver="radeon", times=3, ask=True)
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "report.md"
             report.write(path, options, "1.0-1", "3.0-1", ["2.0-1"], ["it broke"])

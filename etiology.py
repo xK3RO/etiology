@@ -8,7 +8,7 @@ import launch
 import mesa
 import report
 import search as searching
-from progress import Progress
+from progress import WORDS, Progress
 
 REPORT = pathlib.Path("report.md")
 PROGRESS = pathlib.Path("search.json")
@@ -94,6 +94,20 @@ def write_report(options, found):
     print(f"{REPORT} has the start of a bug report.")
 
 
+ANSWERS = {"y": True, "yes": True, "n": False, "no": False, "s": None, "skip": None}
+
+
+def ask(question):
+    """Returns True for yes, False for no and None for someone who can't tell."""
+    answer = ""
+    while answer not in ANSWERS:
+        try:
+            answer = input(f"{question} [y = yes, n = no, s = skip this version] ").strip().lower()
+        except EOFError:
+            raise KeyboardInterrupt  # there is nobody to ask, so stop like with Ctrl+C
+    return ANSWERS[answer]
+
+
 def try_version(folder, options):
     """Run a version a few times, because some crashes only happen now and then.
 
@@ -113,13 +127,15 @@ def try_version(folder, options):
             print(f"FAILS  {folder.name}: {ending}, run {number} of {options.times}")
             show_log(log)
             return False
-    print(f"works  {folder.name}: {ending}", flush=True)
-    return True
+    works = ask(f"{folder.name} is done. Did it look right?") if options.ask else True
+    note = {True: ending, False: "you said it looked wrong", None: "you skipped it"}[works]
+    print(f"{WORDS[works]} {folder.name}: {note}", flush=True)
+    return works
 
 
 def search(options):
     question = [options.command, options.driver, options.seconds, options.must_exit,
-                options.may_idle, options.times]
+                options.may_idle, options.times, options.ask]
     progress = Progress(PROGRESS, question, options.resume)
 
     def works(folder):
@@ -179,6 +195,8 @@ def read_options():
 
     find = commands.add_parser("search", help="find the first downloaded version that fails")
     find.add_argument("--times", type=int, default=3, help="runs before a version counts as working")
+    find.add_argument("--ask", action="store_true",
+                      help="ask you if it looked right, for bugs that only show on the screen")
     find.add_argument("--good", type=version_name,
                       help="the newest version you know works, instead of the oldest one")
     find.add_argument("--bad", type=version_name,

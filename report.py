@@ -50,6 +50,7 @@ def write(path, options, good, bad, untested, log):
         *[f"- {line}" for line in system()],
         f"- Command: `{shlex.join(options.command)}`",
         f"- Driver: {options.driver or 'any'}",
+        *(["- Judged by looking at the screen"] if options.ask else []),
         f"- Runs before a version counted as working: {options.times}",
         "",
         where_to_look(good, bad),

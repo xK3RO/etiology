@@ -33,7 +33,8 @@ A run works if the program is still going after 20 seconds (change it with
 `--seconds`) or ends normally. It fails if the program crashes or ends with an
 error. For a program that should end by itself, add `--must-exit`, and running too
 long counts as a hang. If the program used some other driver, Etiology says so
-instead of giving a result. It can't tell yet whether the picture looks right.
+instead of giving a result. It can't tell whether the picture
+looks right, but a search can ask you, see below.
 
 A game that is still running but used no processor time in the last 5 seconds counts as
 frozen. Add `--may-idle` for a program that is allowed to do nothing for a while.
@@ -75,6 +76,10 @@ On a newer Ubuntu you can also test the Mesa of an older one, such as with
 `--release noble` for 24.04. If your system no longer has a library which that Mesa
 needs, `fetch` adds it to the version's folder. If something is still missing it says so,
 and `python3 etiology.py list` shows it again for every version you have.
+
+Some bugs don't crash anything, but make the picture wrong. Add `--ask`, and the search
+asks you after each version if it looked right. Look for the same thing every time, and use
+`--times 1` so you only have to watch each version once.
 
 If you already know more, search only a part, such as
 `--good 24.2.8-1ubuntu1~24.04.1 --bad 25.2.8-0ubuntu0.24.04.5`. Both are tested again, to be sure.
