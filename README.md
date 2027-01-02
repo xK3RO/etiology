@@ -29,6 +29,11 @@ loaded lvp from /home/user/etiology/versions/24.0.9-0ubuntu0.1/usr/lib/x86_64-li
 Many older games are 32-bit programs, also when they run through Proton. Add
 `--with-32bit` to `fetch` for those. It also works for versions you already have.
 
+That is enough for games that use Vulkan, which Proton does for most Windows games. Games
+that use OpenGL need more drivers, so add `--with-opengl` to `fetch` for those. It also works
+for versions you already have. If you forget it, `run` says so. `--driver` only chooses a
+Vulkan driver, and OpenGL always picks the one for your card.
+
 A run works if the program is still going after 20 seconds (change it with
 `--seconds`) or ends normally. It fails if the program crashes or ends with an
 error. For a program that should end by itself, add `--must-exit`, and running too
@@ -111,10 +116,10 @@ An old driver also misses newer security fixes, so go back when there is a fix.
 
 ## What it was tested on
 
-It has only been tested on Ubuntu 24.04 and 26.04 with `vkcube`, `vulkaninfo`, a small
+It has only been tested on Ubuntu 24.04 and 26.04 with `vkcube`, `vulkaninfo`, `glxgears`, `glxinfo`, a small
 program (`tests/devices.c`, also as 32-bit on 24.04) and Mesa's software driver, which
 draws on the CPU. On 26.04, that was in a container. It hasn't been tested on a real
-graphics card, with a real game, or with Proton yet.
+graphics card, with a 32-bit OpenGL program, with a real game, or with Proton yet.
 
 ## How it works
 
@@ -123,6 +128,7 @@ graphics card, with a real game, or with Proton yet.
    against its checksum, and unpacks it without installing it.
 2. `launch.py` sets `VK_DRIVER_FILES`, which tells Vulkan which driver to use, only
    for the program being tested. Each run gets a new, empty shader cache.
+   For OpenGL it sets `LIBGL_DRIVERS_PATH` and `LD_LIBRARY_PATH` to the version's folder.
 3. While the program runs, it reads `/proc/PID/maps` to see which driver files are
    in memory. Vulkan loads the drivers for every kind of card, so name yours to test
    only that one, such as `--driver radeon` for AMD.

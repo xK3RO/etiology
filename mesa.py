@@ -15,6 +15,8 @@ import urllib.request
 ARCHIVE = "https://snapshot.ubuntu.com/ubuntu"
 MESA = "mesa-vulkan-drivers"
 DRIVERS = "usr/share/vulkan/icd.d"
+# The parts of Mesa for OpenGL. Each needs more packages of the same version.
+OPENGL = ["libglx-mesa0", "libegl-mesa0", "libgl1-mesa-dri"]
 # Older games are 32-bit programs, which need 32-bit drivers. Those go in a folder of their
 # own, because Ubuntu gives some of the files the same name.
 KINDS = {"amd64": (".", "usr/lib/x86_64-linux-gnu"), "i386": ("32bit", "usr/lib/i386-linux-gnu")}
@@ -26,6 +28,10 @@ def driver_folders(folder):
 
 def library_folders(folder):
     return [folder / place / libraries for place, libraries in KINDS.values()]
+
+
+def opengl_folders(folder):
+    return [place / "dri" for place in library_folders(folder) if (place / "dri").is_dir()]
 
 
 def release_name():
@@ -61,7 +67,7 @@ def index_on(date, pocket, kind):
         if error.code != 404:
             raise
         return {}
-    return {name: about for name, about in packages.items() if name.startswith((MESA, "lib", "zlib"))}
+    return {name: about for name, about in packages.items() if name.startswith(("mesa-", "lib", "zlib"))}
 
 
 def package_on(name, date, release, kind="amd64"):
@@ -111,7 +117,40 @@ def fetch_kind(date, release, folder, kind):
         part.rename(folder)
 
 
-def fetch(date, release, versions, kinds=("amd64",)):
+def same_version(package):
+    """The packages that have to be exactly as new as this one."""
+    found = re.findall(r"([\w.+-]+)(?::\w+)? \(= ([^)]+)\)", package.get("Depends", ""))
+    return [name for name, version in found if version == package["Version"]]
+
+
+def opengl_packages(package_named):
+    """All packages that OpenGL needs from Mesa itself, by name."""
+    found, names = {}, list(OPENGL)
+    while names:
+        name = names.pop()
+        if name not in found:
+            found[name] = package_named(name)
+            names += same_version(found[name])
+    return found
+
+
+def fetch_opengl(date, release, folder, kind):
+    """Add the OpenGL drivers of a date to a folder that has the Vulkan ones."""
+    libraries = KINDS[kind][1]
+    packages = opengl_packages(lambda name: package_on(name, date, release, kind))
+    with tempfile.TemporaryDirectory(dir=folder, prefix=".part") as part:
+        for package in packages.values():
+            unpack(package, date, part)
+        files = list((pathlib.Path(part) / libraries).iterdir())
+        # The dri folder goes last, because it says that all of them are there.
+        for path in sorted(files, key=lambda path: path.name == "dri"):
+            target = folder / libraries / path.name
+            if target.is_dir():  # left over from a download that was stopped
+                shutil.rmtree(target)
+            path.rename(target)
+
+
+def fetch(date, release, versions, kinds=("amd64",), opengl=False):
     """Unpack the Mesa of a date into versions/VERSION and return that folder."""
     version = package_on(MESA, date, release)["Version"]
     folder = pathlib.Path(versions) / version
@@ -119,7 +158,9 @@ def fetch(date, release, versions, kinds=("amd64",)):
         place = folder / KINDS[kind][0]
         if not place.exists():
             fetch_kind(date, release, place, kind)
-            add_missing(folder, date, release, kind)
+        if opengl and not (place / KINDS[kind][1] / "dri").exists():
+            fetch_opengl(date, release, place, kind)
+        add_missing(folder, date, release, kind)
     return folder
 
 
@@ -133,18 +174,35 @@ def libraries_in(folder):
     return {path.name: path for path in folder.rglob("*.so*") if path.exists()}
 
 
+def likely_package(library):
+    """Ubuntu names most packages after the library: libdrm_radeon.so.1 is in libdrm-radeon1."""
+    return re.sub(r"[^a-z0-9]", "", library.lower().replace(".so", ""))
+
+
+def likely_first(names, libraries):
+    """Move the packages that probably have one of these libraries to the front."""
+    likely = {likely_package(library) for library in libraries}
+    return sorted(names, key=lambda name: likely_package(name.removesuffix("t64")) not in likely)
+
+
 def add_missing(folder, date, release, kind):
     """Add libraries from that date that the system doesn't have, or no longer has.
 
     Only the missing files are copied. Whole packages would also replace libraries of the
     system, and the game should keep using those.
     """
+    if not missing_libraries(folder):
+        return
     target = folder / KINDS[kind][0] / KINDS[kind][1]
     mesa = package_on(MESA, date, release, kind)
     names = [name for name in [llvm_package(mesa), *needed_packages(mesa)] if name]
     done = set()
-    while names and missing_libraries(folder):
-        name = names.pop(0)
+    if (target / "dri").exists():
+        opengl = opengl_packages(lambda name: package_on(name, date, release, kind))
+        names += [name for package in opengl.values() for name in needed_packages(package)]
+        done = set(opengl)  # these are already here
+    while names and (missing := missing_libraries(folder)):
+        name, *names = likely_first(names, missing)
         if name in done or not name.startswith(("lib", "zlib")):
             continue
         done.add(name)
@@ -182,13 +240,24 @@ def updates_between(start, end, version_on):
     return found
 
 
-def fetch_all(start, end, release, versions, kinds):
+def fetch_all(start, end, release, versions, kinds, opengl=False):
     """Unpack every Mesa that Ubuntu had between two dates."""
     def version_on(date):
         return package_on(MESA, date, release)["Version"]
 
     for date in updates_between(start, end, version_on).values():
-        yield fetch(date, release, versions, kinds)
+        yield fetch(date, release, versions, kinds, opengl)
+
+
+def driver_libraries(libraries):
+    """Every file here that is a driver, or a part of one."""
+    patterns = ["libvulkan_*.so", "libGLX_mesa.so.?", "libEGL_mesa.so.?", "libgallium-*.so", "dri/*_dri.so"]
+    return [path for pattern in patterns for path in sorted(libraries.glob(pattern))]
+
+
+def driver_name(path):
+    """Shorten libvulkan_lvp.so to lvp, and libGLX_mesa.so.0 to GLX_mesa."""
+    return pathlib.Path(path).name.split(".so")[0].removeprefix("lib").removeprefix("vulkan_")
 
 
 def missing_libraries(folder):
@@ -200,8 +269,8 @@ def missing_libraries(folder):
     settings = os.environ | {"LD_LIBRARY_PATH": ":".join(map(str, folders))}
     missing = {}
     for libraries in folders:
-        for driver in sorted(libraries.glob("libvulkan_*.so")):
+        for driver in driver_libraries(libraries):
             found = subprocess.run(["ldd", driver], capture_output=True, text=True, env=settings)
-            for name in re.findall(r"^\s*(\S+) => not found", found.stdout, re.M):
-                missing.setdefault(name, []).append(driver.stem.removeprefix("libvulkan_"))
+            for name in sorted(set(re.findall(r"^\s*(\S+) => not found", found.stdout, re.M))):
+                missing.setdefault(name, []).append(driver_name(driver))
     return missing

@@ -45,6 +45,38 @@ class MesaTest(unittest.TestCase):
                 self.assertEqual((file.parent / path).resolve(),
                                  (Path(folder) / LIBRARIES / "libvulkan_lvp.so").resolve())
 
+    def test_opengl_comes_with_packages_of_the_same_version(self):
+        packages = mesa.read_index("""Package: libglx-mesa0
+Version: 25.0.7-1
+Depends: libdrm2 (>= 2.4.121), mesa-libgallium (= 25.0.7-1)
+
+Package: libegl-mesa0
+Version: 25.0.7-1
+Depends: libgbm1 (= 25.0.7-1), libother (= 3.0)
+
+Package: libgl1-mesa-dri
+Version: 25.0.7-1
+
+Package: libgbm1
+Version: 25.0.7-1
+Depends: mesa-libgallium:amd64 (= 25.0.7-1)
+
+Package: mesa-libgallium
+Version: 25.0.7-1
+""")
+        self.assertEqual(mesa.opengl_packages(packages.get), packages)
+
+    def test_guesses_the_package_of_a_library(self):
+        names = ["libllvm20", "libxcb-dri2-0", "libelf1t64", "libdrm-radeon1"]
+        missing = ["libdrm_radeon.so.1", "libelf.so.1", "libother.so.3"]
+        self.assertEqual(mesa.likely_first(names, missing),
+                         ["libelf1t64", "libdrm-radeon1", "libllvm20", "libxcb-dri2-0"])
+
+    def test_short_driver_names(self):
+        for path, name in [("/a/libvulkan_lvp.so", "lvp"), ("/a/libGLX_mesa.so.0.0.0", "GLX_mesa"),
+                           ("/a/dri/radeonsi_dri.so", "radeonsi_dri")]:
+            self.assertEqual(mesa.driver_name(path), name)
+
     def test_finds_every_update_between_two_dates(self):
         start = date(2026, 1, 1)
         changes = {0: "a", 1: "b", 40: "c", 41: "d", 199: "e"}

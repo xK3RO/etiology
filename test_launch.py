@@ -51,6 +51,19 @@ class LaunchTest(unittest.TestCase):
         self.assertFalse(launch.used_only("/m/25.0", {ours, system}))
         self.assertFalse(launch.used_only("/m/25.0", set()))
 
+    def test_opengl_only_counts_when_the_version_has_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            libraries = Path(folder).resolve() / "usr/lib/x86_64-linux-gnu"
+            ours, system = f"{libraries}/libvulkan_lvp.so", "/usr/lib/libgallium-25.2.8.so"
+            self.assertTrue(launch.used_only(folder, {ours, system}))
+            self.assertFalse(launch.used_only(folder, {system}))
+            self.assertTrue(launch.needs_opengl(folder, {system, "/usr/lib/dri/swrast_dri.so"}))
+            self.assertFalse(launch.needs_opengl(folder, {ours, system}))
+            (libraries / "dri").mkdir(parents=True)
+            self.assertFalse(launch.used_only(folder, {ours, system}))
+            self.assertTrue(launch.used_only(folder, {f"{libraries}/libgallium-25.0.7.so"}))
+            self.assertFalse(launch.needs_opengl(folder, {system}))
+
 
 if __name__ == "__main__":
     unittest.main()

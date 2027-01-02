@@ -22,6 +22,15 @@ jobs:
           for version in versions/*; do
             xvfb-run -a python3 etiology.py run "$version" --driver lvp --seconds 5 -- vkcube
           done
+      - name: Draw with the OpenGL of each version
+        run: |
+          sudo apt-get install -y mesa-utils
+          python3 etiology.py fetch 2025-03-01 --with-opengl
+          python3 etiology.py fetch 2025-10-01 --with-opengl
+          for version in versions/*; do
+            xvfb-run -a python3 etiology.py run "$version" --seconds 5 -- glxgears
+            xvfb-run -a python3 etiology.py run "$version" -- sh -c "glxinfo -B | grep 'Mesa $(basename "$version")'"
+          done
       - name: Run a 32-bit program with a 32-bit driver
         run: |
           sudo dpkg --add-architecture i386 && sudo apt-get update

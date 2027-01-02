@@ -20,7 +20,7 @@ def fetch(options):
     release = options.release or mesa.release_name()
     until = options.until or options.date
     kinds = ["amd64", "i386"] if options.with_32bit else ["amd64"]
-    for folder in mesa.fetch_all(options.date, until, release, VERSIONS, kinds):
+    for folder in mesa.fetch_all(options.date, until, release, VERSIONS, kinds, options.with_opengl):
         print(folder, flush=True)
         warn_missing(folder)
 
@@ -46,8 +46,13 @@ def by_folder(paths):
     """Group driver files, so /a/libvulkan_lvp.so becomes {"/a": ["lvp"]}."""
     folders = {}
     for path in map(pathlib.Path, sorted(paths)):
-        folders.setdefault(path.parent, []).append(path.stem.removeprefix("libvulkan_"))
+        folders.setdefault(path.parent, []).append(mesa.driver_name(path))
     return folders
+
+
+def suggest_opengl(folder, loaded):
+    if launch.needs_opengl(folder, loaded):
+        print("It uses OpenGL. Add those drivers with fetch and --with-opengl.")
 
 
 def run(options):
@@ -59,6 +64,7 @@ def run(options):
         print(f"loaded {', '.join(names)} from {folder}")
     if not known:
         print("The program did not use this Mesa, so the result says nothing about it.")
+        suggest_opengl(options.folder, result.loaded)
     raise SystemExit(int(not works) if known else 2)
 
 
@@ -121,6 +127,7 @@ def try_version(folder, options):
         ending, works = launch.judge(result, options.must_exit, options.may_idle)
         if not launch.used_only(folder, result.loaded):
             print(f"SKIP   {folder.name}: {ending}, but the program didn't use this version")
+            suggest_opengl(folder, result.loaded)
             show_log(log)
             return None
         if not works:
@@ -164,7 +171,7 @@ def add_run_options(parser):
                         help="the program should end by itself, so running on is a hang")
     parser.add_argument("--may-idle", action="store_true",
                         help="the program may do nothing for a while, so don't call that frozen")
-    parser.add_argument("--driver", help="use one driver only, such as radeon or lvp")
+    parser.add_argument("--driver", help="use one Vulkan driver only, such as radeon or lvp")
     parser.add_argument("command", nargs="+", help="the program, after --")
 
 
@@ -178,6 +185,7 @@ def read_options():
                      help="a later date, to get every version between the two")
     get.add_argument("--release", help="Ubuntu's code name, such as noble")
     get.add_argument("--with-32bit", action="store_true", help="also get the drivers for 32-bit games")
+    get.add_argument("--with-opengl", action="store_true", help="also get the drivers for OpenGL games")
     get.set_defaults(action=fetch)
 
     commands.add_parser("list", help="show the downloaded versions").set_defaults(action=show)
@@ -189,7 +197,7 @@ def read_options():
 
     keep = commands.add_parser("play", help="run a program with one version for as long as you like")
     keep.add_argument("folder", type=pathlib.Path)
-    keep.add_argument("--driver", help="use one driver only, such as radeon or lvp")
+    keep.add_argument("--driver", help="use one Vulkan driver only, such as radeon or lvp")
     keep.add_argument("command", nargs="+", help="the program, after --")
     keep.set_defaults(action=play)
 
